@@ -1,0 +1,953 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人工作计划与目标管理器 - 现代化版</title>
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Inter 字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Lighter slate background */
+            min-height: 100vh;
+        }
+        /* 隐藏滚动条但允许滚动 */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+        
+        /* 自定义 CSS 类：用于桌面端固定导航栏的垂直居中和固定定位 */
+        @media (min-width: 768px) {
+            .fixed-nav-centered {
+                /* Apply fixed positioning only when this class is dynamically added */
+                position: fixed;
+                /* 垂直居中设置 */
+                top: 50%; 
+                transform: translateY(-50%);
+                /* 水平位置和宽度将由 JavaScript 动态设置，以精确匹配网格占位符 */
+                max-height: calc(100vh - 4rem); /* 限制高度，为上下留出边距 */
+                overflow-y: auto; 
+                z-index: 20;
+                /* 强制添加边框，便于调试定位问题 */
+                border: 2px solid red; 
+            }
+        }
+        
+        /* 现代化的表单输入框样式 */
+        input:not([type="checkbox"]), select, textarea {
+            background-color: white !important;
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+        /* 按钮悬停效果 */
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+        }
+        /* 模态框背景优化 */
+        .modal-container {
+            backdrop-filter: blur(5px);
+            background-color: rgba(15, 23, 42, 0.5); /* Darker, blurrier background */
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- 头部标题 -->
+    <header class="max-w-7xl mx-auto text-center mb-10">
+        <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight mb-2">🚀 Sunny的目标管理看板</h1>
+        <p class="text-gray-500 text-lg">分组管理您的工作目标、任务和进度</p>
+    </header>
+
+    <!-- 主布局：左侧内容区 + 右侧导航栏 -->
+    <div class="flex flex-col md:grid md:grid-cols-12 gap-8 max-w-7xl mx-auto">
+
+        <!-- 左侧主内容区 (表单和任务列表) -->
+        <main class="md:col-span-9 space-y-10 order-1" id="main-content">
+
+            <!-- 1. 表单区域：添加/编辑大类与任务 (页面顶部) -->
+            <div class="bg-white p-8 rounded-2xl shadow-2xl border border-t-4 border-indigo-300/50" id="task-creation-form-section">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6" id="form-title">📝 创建新的工作内容</h2>
+
+                <!-- 创建工作大类 -->
+                <div class="p-4 bg-indigo-50 rounded-xl border border-indigo-200 mb-6">
+                    <h3 class="font-semibold text-indigo-800 mb-3 text-base">新增工作大类 (项目)</h3>
+                    <input type="text" id="category-name" placeholder="输入大类名称" class="w-full p-2.5 rounded-xl mb-3 text-sm">
+                    <button onclick="addCategory()" class="w-full bg-indigo-600 btn-primary text-white font-bold py-2.5 px-4 rounded-xl hover:bg-indigo-700 transition duration-300 shadow-md shadow-indigo-500/30 text-sm">
+                        <span class="flex items-center justify-center"><svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>创建大类</span>
+                    </button>
+                </div>
+
+                <!-- 创建/编辑工作明细（任务） -->
+                <div class="p-4 bg-teal-50 rounded-xl border border-teal-200">
+                    <h3 class="font-semibold text-teal-800 mb-3 text-base" id="task-form-title">新增工作明细 (任务)</h3>
+                    <!-- 隐藏字段用于存储正在编辑的任务ID -->
+                    <input type="hidden" id="editing-task-id">
+
+                    <select id="task-category-id" class="w-full p-2.5 rounded-xl mb-3 text-sm">
+                        <option value="">-- 选择工作大类 --</option>
+                    </select>
+                    <input type="text" id="task-description" placeholder="任务描述" class="w-full p-2.5 rounded-xl mb-3 text-sm">
+                    
+                    <!-- 输入字段 -->
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <!-- 需求接收时间 -->
+                        <input type="date" id="task-received-date" class="col-span-1 p-2.5 rounded-xl text-xs" title="需求接收时间">
+                        <!-- 需求完成时间 -->
+                        <input type="date" id="task-completion-date" class="col-span-1 p-2.5 rounded-xl text-xs" title="需求完成时间">
+                        <!-- 主要汇报对象 -->
+                        <input type="text" id="task-reporter" placeholder="主要汇报对象" class="col-span-2 p-2.5 rounded-xl text-xs" title="主要汇报对象">
+                    </div>
+
+                    <!-- 步骤准备初始输入（编辑时禁用，仅用于创建新任务） -->
+                    <textarea id="task-preparation-textarea" rows="3" placeholder="步骤准备：每行一个子任务，仅用于创建时添加初始清单。" class="w-full p-2.5 rounded-xl mb-4 text-xs"></textarea>
+                    
+                    <div class="flex space-x-2">
+                        <button onclick="saveTask()" id="task-save-button" class="flex-grow bg-teal-600 btn-primary text-white font-bold py-2.5 px-4 rounded-xl hover:bg-teal-700 transition duration-300 shadow-md shadow-teal-500/30 text-sm">
+                            创建工作明细
+                        </button>
+                        <button onclick="cancelEditMode()" id="task-cancel-button" class="hidden bg-gray-400 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-gray-500 transition duration-300 text-sm">
+                            取消编辑
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- 任务列表区域 -->
+            <div class="bg-white p-8 rounded-2xl shadow-2xl border border-t-4 border-gray-300/50">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">🗓️ 我的工作看板</h2>
+                <div id="tasks-container" class="space-y-10">
+                    <!-- 任务将在此处按大类分组显示 -->
+                    <p id="no-data-message" class="text-center text-gray-500 p-8 italic text-lg">🎉 恭喜！暂无工作大类或任务，请先创建您的目标。</p>
+                </div>
+            </div>
+        </main>
+        
+        <!-- **右侧导航栏占位符 (仅在桌面端显示)** -->
+        <!-- 注意：这个占位符负责在网格中保持空间 -->
+        <div id="nav-placeholder" class="hidden md:block md:col-span-3 order-2"></div>
+
+        <!-- 右侧导航栏 (包含导航链接和创建按钮) -->
+        <!-- 初始时保留 md:col-span-3, JS将根据需要动态移除/添加 -->
+        <aside id="fixed-nav-aside" class="
+            bg-white p-6 rounded-2xl shadow-xl border border-gray-100 
+            md:col-span-3 order-3
+        ">
+        
+            <!-- 1. 新增：滚动到表单的按钮 -->
+            <button onclick="scrollToForm()" class="w-full bg-indigo-600 btn-primary text-white font-bold py-3 px-4 rounded-xl hover:bg-indigo-700 transition duration-300 shadow-md shadow-indigo-500/30 text-base mb-6 flex items-center justify-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                创建新的工作内容
+            </button>
+
+            <!-- 2. 导航区域：进度概览 -->
+            <h2 class="text-xl font-bold text-gray-800 border-t pt-4 mt-4 mb-4 border-b pb-3">🎯 项目进度概览</h2>
+            <ul id="category-nav" class="space-y-3">
+                <li id="nav-loading" class="text-gray-500 text-sm italic">加载中...</li>
+                <!-- Navigation items will be rendered here -->
+            </ul>
+        </aside>
+
+    </div>
+
+    <!-- 模态框：通用通知 -->
+    <div id="modal" class="fixed inset-0 modal-container hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-3xl max-w-sm w-full transform transition-all duration-300 scale-100">
+            <h3 id="modal-title" class="text-xl font-bold mb-3 text-indigo-600"></h3>
+            <p id="modal-message" class="text-gray-700 mb-6"></p>
+            <button onclick="hideModal()" class="bg-indigo-600 btn-primary text-white font-bold py-3 px-4 rounded-xl hover:bg-indigo-700 transition duration-150 w-full">确认</button>
+        </div>
+    </div>
+
+    <!-- 模态框：子任务管理 (CRUD) -->
+    <div id="subtask-management-modal" class="fixed inset-0 modal-container hidden items-center justify-center p-4 z-40">
+        <div class="bg-white p-8 rounded-2xl shadow-3xl max-w-xl w-full transform transition-all duration-300 scale-100">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">📋 管理步骤准备清单</h3>
+            
+            <p class="text-sm text-gray-600 mb-4">任务: <span id="modal-task-description" class="font-semibold text-indigo-600"></span></p>
+
+            <!-- 增加新步骤 -->
+            <div class="flex space-x-3 mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <input type="text" id="new-subtask-text" placeholder="输入新的步骤内容" class="flex-grow p-3 rounded-xl text-sm">
+                <button onclick="addSubtaskModal()" class="bg-green-600 btn-primary text-white font-semibold py-3 px-4 rounded-xl hover:bg-green-700 transition duration-150">
+                    <span class="flex items-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg></span>
+                </button>
+            </div>
+            
+            <!-- 步骤清单列表 -->
+            <div class="max-h-80 overflow-y-auto hide-scrollbar space-y-2">
+                <ul id="modal-subtask-list" class="divide-y divide-gray-100">
+                    <!-- 步骤项将在此处动态生成 -->
+                </ul>
+            </div>
+
+            <button onclick="closeSubtaskModal()" class="mt-8 bg-indigo-600 btn-primary text-white font-bold py-3 px-4 rounded-xl hover:bg-indigo-700 transition duration-150 w-full">关闭并保存</button>
+        </div>
+    </div>
+
+
+    <script>
+        // =========================================================================
+        // 1. 本地存储初始化与全局变量
+        // =========================================================================
+
+        let categories = []; // 用于存储所有大类数据
+        let tasks = [];      // 用于存储所有任务数据
+        let currentEditingTaskId = null; // 用于跟踪当前在模态框中编辑的任务 ID
+
+        // DOM 元素引用
+        const taskCategorySelect = document.getElementById('task-category-id');
+        const tasksContainer = document.getElementById('tasks-container');
+        const noDataMessage = document.getElementById('no-data-message');
+        const categoryNameInput = document.getElementById('category-name');
+        const categoryNav = document.getElementById('category-nav'); // 导航栏 ul 容器 (内容)
+        
+        // 导航栏 DOM 引用 (容器和占位符)
+        const fixedNavAside = document.getElementById('fixed-nav-aside');
+        const navPlaceholder = document.getElementById('nav-placeholder');
+        const taskCreationFormSection = document.getElementById('task-creation-form-section'); // 新增：表单容器引用
+
+
+        // 任务表单 DOM 引用 (用于创建和编辑)
+        const editingTaskIdInput = document.getElementById('editing-task-id');
+        const taskFormTitle = document.getElementById('task-form-title');
+        const taskSaveButton = document.getElementById('task-save-button');
+        const taskCancelButton = document.getElementById('task-cancel-button');
+        const taskReceivedDateInput = document.getElementById('task-received-date');
+        const taskCompletionDateInput = document.getElementById('task-completion-date');
+        const taskDescriptionInput = document.getElementById('task-description');
+        const taskReporterInput = document.getElementById('task-reporter');
+        const taskPreparationTextarea = document.getElementById('task-preparation-textarea');
+        
+        // 子任务模态框 DOM 引用
+        const subtaskManagementModal = document.getElementById('subtask-management-modal');
+        const modalTaskDescription = document.getElementById('modal-task-description');
+        const modalSubtaskList = document.getElementById('modal-subtask-list');
+        const newSubtaskText = document.getElementById('new-subtask-text');
+
+
+        // =========================================================================
+        // 2. 辅助函数
+        // =========================================================================
+
+        /**
+         * 显示通用通知模态框
+         */
+        window.showModal = (title, message) => {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            document.getElementById('modal').style.display = 'flex';
+        };
+
+        /**
+         * 隐藏通用通知模态框
+         */
+        window.hideModal = () => {
+            document.getElementById('modal').style.display = 'none';
+        };
+
+        /**
+         * 从 localStorage 加载数据
+         */
+        const loadData = () => {
+            try {
+                const categoriesData = localStorage.getItem('taskManagerCategories');
+                const tasksData = localStorage.getItem('taskManagerTasks');
+                categories = categoriesData ? JSON.parse(categoriesData) : [];
+                tasks = tasksData ? JSON.parse(tasksData) : [];
+            } catch (e) {
+                console.error("Error loading data from localStorage:", e);
+                showModal("加载错误", "从浏览器本地存储加载数据失败。");
+            }
+        };
+
+        /**
+         * 保存数据到 localStorage 并刷新 UI
+         */
+        const saveData = () => {
+            try {
+                localStorage.setItem('taskManagerCategories', JSON.stringify(categories));
+                localStorage.setItem('taskManagerTasks', JSON.stringify(tasks));
+                renderAll();
+            } catch (e) {
+                console.error("Error saving data to localStorage:", e);
+                showModal("保存错误", "数据保存到浏览器本地存储失败。");
+            }
+        };
+
+        /**
+         * 重新渲染整个应用界面
+         */
+        const renderAll = () => {
+            renderCategorySelect();
+            renderTasksByCategories();
+            renderCategoryNav(); // 渲染左侧导航栏
+            // 确保每次渲染后都重新调整固定导航栏的位置
+            adjustFixedNavPosition();
+        };
+
+        /**
+         * 生成一个唯一的 ID (UUID)
+         */
+        const generateUniqueId = () => {
+             return Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
+        };
+
+        /**
+         * 查找任务及其索引
+         */
+        const findTaskById = (taskId) => {
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            return taskIndex !== -1 ? { task: tasks[taskIndex], index: taskIndex } : null;
+        };
+        
+        /**
+         * 计算工作大类完成百分比 (基于任务数量)
+         */
+        const calculateCategoryPercentage = (categoryId) => {
+            const categoryTasks = tasks.filter(t => t.categoryId === categoryId);
+            if (categoryTasks.length === 0) return 0;
+
+            const completedTasks = categoryTasks.filter(t => t.status === 'Complete').length;
+            
+            return Math.round((completedTasks / categoryTasks.length) * 100);
+        };
+
+        /**
+         * 平滑滚动到指定任务大类元素
+         */
+        window.scrollToCategory = (categoryId) => {
+            const element = document.getElementById(`category-group-${categoryId}`);
+            if (element) {
+                // 使用 scrollIntoView 实现平滑滚动
+                element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        };
+
+        /**
+         * 平滑滚动到创建工作内容表单
+         */
+        window.scrollToForm = () => {
+            if (taskCreationFormSection) {
+                taskCreationFormSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        };
+
+        /**
+         * **核心修正和调试点:** 调整固定导航栏的水平位置和宽度以对齐内容容器
+         */
+        const adjustFixedNavPosition = () => {
+            // 只有在桌面端 (md breakpoint >= 768px) 才应用固定定位的水平对齐
+            if (window.innerWidth >= 768) {
+                // 1. 确保占位符可见，以便获取正确的尺寸
+                navPlaceholder.style.display = 'block'; 
+                
+                // 2. 移除 Aside 上的 Grid 类，让 fixed 定位完全接管
+                fixedNavAside.classList.remove('md:col-span-3');
+                fixedNavAside.classList.add('fixed-nav-centered'); // 添加固定定位样式
+                
+                const rect = navPlaceholder.getBoundingClientRect();
+
+                // 输出调试信息，请查看浏览器控制台
+                console.log("--- Nav Debug Info ---");
+                console.log("Window Width:", window.innerWidth);
+                console.log("Placeholder Rect:", rect);
+                console.log("Calculated Left (Left Position):", rect.left);
+                console.log("Calculated Width (Width):", rect.width);
+                console.log("----------------------");
+
+
+                // 3. 检查元素是否准备就绪且占位符宽度大于 0 (即在布局中)
+                if (fixedNavAside && rect.width > 0) {
+                    
+                    // 设置固定导航栏的左侧位置和宽度
+                    fixedNavAside.style.left = `${rect.left}px`;
+                    fixedNavAside.style.width = `${rect.width}px`; 
+                    fixedNavAside.style.right = 'auto'; // 重置 right 属性，避免干扰
+                }
+            } else {
+                // 手机端，重置 fixed 样式
+                fixedNavAside.classList.remove('fixed-nav-centered'); // 移除固定定位样式
+                fixedNavAside.classList.add('md:col-span-3'); // 恢复 Grid 布局
+                fixedNavAside.style.left = 'auto'; 
+                fixedNavAside.style.width = 'auto'; 
+                fixedNavAside.style.right = 'auto'; 
+                navPlaceholder.style.display = 'none'; // 隐藏占位符
+            }
+        };
+        // =========================================================================
+        // 3. 渲染逻辑
+        // =========================================================================
+        
+        /**
+         * 渲染左侧导航栏
+         */
+        const renderCategoryNav = () => {
+            categoryNav.innerHTML = '';
+            
+            if (categories.length === 0) {
+                categoryNav.innerHTML = '<li class="text-gray-500 text-sm italic">暂无大类</li>';
+                return;
+            }
+
+            categories.forEach(category => {
+                const percentage = calculateCategoryPercentage(category.id);
+                const progressColor = percentage === 100 ? 'bg-green-500' : 'bg-indigo-500';
+                const textColor = percentage === 100 ? 'text-green-600' : 'text-indigo-600';
+
+                const listItem = document.createElement('li');
+                listItem.className = "cursor-pointer p-3 rounded-xl hover:bg-indigo-50 transition duration-150 border border-gray-100 shadow-sm";
+                listItem.setAttribute('onclick', `scrollToCategory('${category.id}')`);
+
+                listItem.innerHTML = `
+                    <div class="text-sm font-semibold text-gray-800 truncate mb-1">${category.name}</div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-500">任务完成度:</span>
+                        <span class="text-sm font-extrabold ${textColor}">${percentage}%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
+                        <div class="h-2 rounded-full ${progressColor} transition-all duration-500" style="width: ${percentage}%"></div>
+                    </div>
+                `;
+                categoryNav.appendChild(listItem);
+            });
+        };
+
+
+        /**
+         * 渲染任务创建表单中的工作大类下拉列表
+         */
+        const renderCategorySelect = () => {
+            taskCategorySelect.innerHTML = '<option value="">-- 选择工作大类 --</option>';
+            categories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category.id;
+                option.textContent = category.name;
+                taskCategorySelect.appendChild(option);
+            });
+        };
+        
+        /**
+         * 根据工作大类分组渲染任务列表
+         */
+        const renderTasksByCategories = () => {
+            tasksContainer.innerHTML = ''; // 清空容器
+
+            // 1. 根据分类ID分组任务
+            const groupedTasks = categories.reduce((acc, cat) => {
+                acc[cat.id] = { ...cat, tasks: [] };
+                return acc;
+            }, {});
+
+            tasks.forEach(task => {
+                if (groupedTasks[task.categoryId]) {
+                    groupedTasks[task.categoryId].tasks.push(task);
+                }
+            });
+
+            // 2. 渲染每个工作大类及其任务
+            categories.forEach(category => {
+                const group = groupedTasks[category.id];
+                const percentage = calculateCategoryPercentage(group.id);
+                const progressColor = percentage === 100 ? 'bg-green-600' : 'bg-indigo-600';
+                const progressBg = percentage === 100 ? 'bg-green-100' : 'bg-indigo-100';
+                const progressText = percentage === 100 ? 'text-green-800' : 'text-indigo-800';
+                
+                const categoryDiv = document.createElement('div');
+                categoryDiv.id = `category-group-${group.id}`; // 锚点ID用于滚动
+                categoryDiv.className = "p-6 bg-white rounded-2xl shadow-lg border border-gray-100";
+                
+                // 排序逻辑：按照 completionDate 从最近（大日期）到最旧（小日期）排序
+                const sortedTasks = group.tasks.sort((a, b) => {
+                    if ((a.completionDate || '') > (b.completionDate || '')) {
+                        return -1;
+                    }
+                    if ((a.completionDate || '') < (b.completionDate || '')) {
+                        return 1;
+                    }
+                    return 0; 
+                });
+
+                // 渲染大类标题
+                categoryDiv.innerHTML = `
+                    <div class="flex items-center justify-between mb-4 border-b pb-3 border-gray-200">
+                        <h3 class="text-2xl font-extrabold text-gray-900 flex items-center">
+                            <svg class="w-6 h-6 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                            ${group.name}
+                        </h3>
+                        <button onclick="deleteCategory('${group.id}', '${group.name}')" class="text-sm font-medium text-red-500 hover:text-red-700 transition duration-150 p-2 rounded-lg hover:bg-red-50">
+                            删除大类
+                        </button>
+                    </div>
+
+                    <!-- 大类进度条 -->
+                    <div class="mb-6 p-4 ${progressBg} rounded-xl shadow-inner border border-gray-200">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-semibold ${progressText}">整体完成度 (${group.tasks.length} 项任务):</span>
+                            <span class="text-2xl font-extrabold ${progressText}">${percentage}%</span>
+                        </div>
+                        <div class="w-full bg-gray-300 rounded-full h-3">
+                            <div class="h-3 rounded-full ${progressColor} transition-all duration-500" style="width: ${percentage}%"></div>
+                        </div>
+                    </div>
+
+                    <ul id="task-list-${group.id}" class="space-y-4">
+                        ${group.tasks.length === 0 
+                            ? `<li class="text-gray-500 text-base italic p-4 bg-gray-50 rounded-xl text-center">此大类下暂无工作明细。</li>` 
+                            : sortedTasks.map(task => createTaskItemHTML(task)).join('')
+                        }
+                    </ul>
+                `;
+                tasksContainer.appendChild(categoryDiv);
+            });
+            updateNoDataMessage();
+        };
+
+        /**
+         * 生成单个任务项的 HTML
+         */
+        const createTaskItemHTML = (task) => {
+            const isCompleted = task.status === 'Complete';
+            const statusBorder = isCompleted ? 'border-l-green-500' : 'border-l-yellow-500';
+            const icon = isCompleted ? '✅' : '⏳';
+            const textClass = isCompleted ? 'text-gray-500 line-through' : 'text-gray-900';
+            
+            // --- 子任务进度计算和渲染 ---
+            const subtasks = Array.isArray(task.preparation) ? task.preparation : [];
+            const totalSubtasks = subtasks.length;
+            const completedSubtasks = subtasks.filter(st => st.completed).length;
+            const completionPercent = totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
+            const subProgressColor = completionPercent === 100 ? 'bg-green-500' : 'bg-indigo-500';
+
+            // 渲染所有子任务，不折叠
+            const subtaskHTML = subtasks.map((subtask, index) => `
+                <div class="flex items-start space-x-2 py-1 px-2 rounded hover:bg-indigo-100/50 cursor-pointer" onclick="toggleSubtaskStatus('${task.id}', ${index})">
+                    <input type="checkbox" ${subtask.completed ? 'checked' : ''} class="form-checkbox h-4 w-4 mt-1 text-indigo-600 rounded-md cursor-pointer focus:ring-indigo-500 flex-shrink-0" onclick="event.stopPropagation(); toggleSubtaskStatus('${task.id}', ${index})" />
+                    <span class="text-sm ${subtask.completed ? 'line-through text-gray-500' : 'text-gray-700'} flex-grow">${subtask.text}</span>
+                </div>
+            `).join('');
+
+            const progressHTML = totalSubtasks > 0 ? `
+                <div class="mt-4 p-3 bg-indigo-50 rounded-xl border border-indigo-200">
+                    <div class="flex justify-between items-center mb-2 border-b border-indigo-200 pb-2">
+                        <span class="text-sm font-semibold text-indigo-700">步骤进度:</span>
+                        <span class="text-base font-bold text-indigo-800">${completionPercent}% (${completedSubtasks}/${totalSubtasks})</span>
+                    </div>
+                    <div class="w-full bg-gray-300 rounded-full h-2.5 mb-3">
+                        <div class="h-2.5 rounded-full ${subProgressColor} transition-all duration-500" style="width: ${completionPercent}%"></div>
+                    </div>
+                    <div class="mt-3 space-y-1 max-h-48 overflow-y-auto hide-scrollbar border border-gray-200 p-2 rounded-lg">
+                        <p class="text-xs font-medium text-gray-600 mb-2">步骤清单:</p>
+                        ${subtaskHTML}
+                    </div>
+                        
+                    <div class="flex space-x-2 mt-4">
+                         <!-- 保留管理步骤按钮，方便用户在模态框中增删改 -->
+                         <button onclick="openSubtaskModal('${task.id}')" class="flex-1 text-sm bg-indigo-600 text-white py-2 rounded-xl hover:bg-indigo-700 transition duration-150 font-medium">
+                            管理步骤（增/删/改）
+                        </button>
+                        <button onclick="enableEditMode('${task.id}')" class="flex-1 text-sm bg-yellow-500 text-white py-2 rounded-xl hover:bg-yellow-600 transition duration-150 font-medium">
+                            编辑任务详情
+                        </button>
+                    </div>
+
+                </div>
+            ` : `<p class="text-sm text-gray-400 italic mt-3">未设置步骤准备清单。</p>
+                <div class="flex space-x-2 mt-3">
+                    <button onclick="openSubtaskModal('${task.id}')" class="flex-1 text-sm bg-indigo-600 text-white py-2 rounded-xl hover:bg-indigo-700 transition duration-150 font-medium">
+                        立即添加步骤
+                    </button>
+                    <button onclick="enableEditMode('${task.id}')" class="flex-1 text-sm bg-yellow-500 text-white py-2 rounded-xl hover:bg-yellow-600 transition duration-150 font-medium">
+                        编辑任务详情
+                    </button>
+                </div>
+            `;
+            // --------------------------------------------------------------------
+
+            return `
+                <li class="p-4 border-l-4 ${statusBorder} bg-gray-50 rounded-xl shadow-md transition duration-200 hover:shadow-lg">
+                    <div class="flex justify-between items-start">
+                        <span class="font-bold text-lg ${textClass} flex items-center">${icon} ${task.description}</span>
+                        <div class="flex space-x-2">
+                            <button onclick="toggleTaskStatus('${task.id}', '${task.status}')" 
+                                class="text-xs font-semibold py-1.5 px-3 rounded-full transition duration-150 
+                                ${isCompleted ? 'bg-yellow-500 hover:bg-yellow-600 text-white' : 'bg-green-600 hover:bg-green-700 text-white'}">
+                                ${isCompleted ? '标记为待办' : '标记为完成'}
+                            </button>
+                            <button onclick="deleteTask('${task.id}')" class="text-red-500 hover:text-red-700 transition p-1 rounded-full hover:bg-red-50">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-sm text-gray-700 space-y-1 border-t pt-2 border-gray-200">
+                        <p><strong>🕒 接收时间:</strong> ${task.receivedDate || '未定'}</p>
+                        <p><strong>🎯 目标时间:</strong> ${task.completionDate || '未定'}</p>
+                        <p><strong>👤 汇报对象:</strong> ${task.reporter || '无'}</p>
+                    </div>
+                    ${progressHTML}
+                </li>
+            `;
+        };
+
+        /**
+         * 更新无数据消息的显示状态
+         */
+        const updateNoDataMessage = () => {
+            const hasCategories = categories.length > 0;
+            noDataMessage.style.display = hasCategories ? 'none' : 'block';
+        };
+
+        // =========================================================================
+        // 4. 数据操作函数 (CRUD)
+        // =========================================================================
+        
+        /**
+         * 添加新的工作大类
+         */
+        window.addCategory = () => {
+            const name = categoryNameInput.value.trim();
+            if (!name) return showModal("提示", "工作大类名称不能为空。");
+
+            categories.push({
+                id: generateUniqueId(),
+                name: name,
+                createdAt: new Date().toISOString()
+            });
+            categoryNameInput.value = '';
+            saveData();
+            scrollToCategory(categories[categories.length - 1].id); // 滚动到新创建的大类
+        };
+
+        /**
+         * 删除工作大类
+         */
+        window.deleteCategory = (categoryId, categoryName) => {
+            // 为了简化，此处仍然使用 confirm
+            if (!confirm(`确定要删除工作大类 "${categoryName}" 吗？该大类下的任务仍会保留，但会失去分类。`)) {
+                return;
+            }
+
+            // 1. 从任务中移除该分类ID，防止渲染错误 (简单地设置 categoryId 为 null 或移除)
+            tasks = tasks.map(t => t.categoryId === categoryId ? { ...t, categoryId: null } : t);
+
+            // 2. 删除大类
+            categories = categories.filter(cat => cat.id !== categoryId);
+            
+            saveData();
+        };
+
+        /**
+         * 启用编辑模式：将任务数据加载到表单
+         */
+        window.enableEditMode = (taskId) => {
+            const result = findTaskById(taskId);
+            if (!result) return;
+            const task = result.task;
+
+            // 滚动到表单顶部
+            scrollToForm();
+
+            editingTaskIdInput.value = taskId;
+            taskCategorySelect.value = task.categoryId;
+            taskDescriptionInput.value = task.description;
+            taskReceivedDateInput.value = task.receivedDate || '';
+            taskCompletionDateInput.value = task.completionDate || '';
+            taskReporterInput.value = task.reporter || '';
+            
+            // 编辑模式下，步骤准备文本区不可用，只显示提示
+            taskPreparationTextarea.value = "步骤清单请通过任务卡片内的 '管理步骤' 按钮进行管理。";
+            taskPreparationTextarea.setAttribute('disabled', 'true');
+
+
+            taskFormTitle.textContent = "编辑工作明细";
+            taskSaveButton.textContent = "保存修改";
+            taskCancelButton.classList.remove('hidden');
+        };
+
+        /**
+         * 取消编辑模式：清空表单并恢复状态
+         */
+        window.cancelEditMode = () => {
+            editingTaskIdInput.value = '';
+            taskCategorySelect.value = '';
+            taskDescriptionInput.value = '';
+            taskReceivedDateInput.value = '';
+            taskCompletionDateInput.value = '';
+            taskReporterInput.value = '';
+            taskPreparationTextarea.value = '';
+            taskPreparationTextarea.removeAttribute('disabled');
+
+
+            taskFormTitle.textContent = "新增工作明细 (任务)";
+            taskSaveButton.textContent = "创建工作明细";
+            taskCancelButton.classList.add('hidden');
+        };
+
+
+        /**
+         * 创建或保存任务（统一入口）
+         */
+        window.saveTask = () => {
+            const id = editingTaskIdInput.value; // 如果有值，则为编辑模式
+            const categoryId = taskCategorySelect.value;
+            const description = taskDescriptionInput.value.trim();
+            const receivedDate = taskReceivedDateInput.value;
+            const completionDate = taskCompletionDateInput.value;
+            const reporter = taskReporterInput.value.trim();
+            const preparationText = taskPreparationTextarea.value.trim();
+
+            if (!categoryId) return showModal("提示", "请选择一个工作大类。");
+            if (!description) return showModal("提示", "任务描述不能为空。");
+
+            if (id) {
+                // --- 编辑现有任务 (Update) ---
+                const result = findTaskById(id);
+                if (result) {
+                    result.task.categoryId = categoryId;
+                    result.task.description = description;
+                    result.task.receivedDate = receivedDate;
+                    result.task.completionDate = completionDate;
+                    result.task.reporter = reporter;
+                    showModal("成功", "工作明细修改成功。");
+                }
+            } else {
+                // --- 创建新任务 (Create) ---
+                let subtasks = [];
+                if (preparationText) {
+                    subtasks = preparationText.split('\n')
+                        .map(line => line.trim())
+                        .filter(line => line.length > 0)
+                        .map(line => ({ text: line, completed: false }));
+                }
+
+                tasks.push({
+                    id: generateUniqueId(),
+                    categoryId,
+                    description,
+                    receivedDate,
+                    completionDate,
+                    reporter,
+                    preparation: subtasks, // 存储为数组
+                    status: 'Pending', 
+                    createdAt: new Date().toISOString()
+                });
+                showModal("成功", "新的工作明细创建成功。");
+            }
+
+            // 清空表单并退出编辑模式
+            cancelEditMode();
+            saveData();
+        };
+
+        /**
+         * 切换主任务完成状态
+         */
+        window.toggleTaskStatus = (taskId, currentStatus) => {
+            const result = findTaskById(taskId);
+            if (result) {
+                const newStatus = currentStatus === 'Complete' ? 'Pending' : 'Complete';
+                result.task.status = newStatus;
+                result.task.completedAt = newStatus === 'Complete' ? new Date().toISOString() : null;
+                saveData();
+            }
+        };
+
+        /**
+         * 切换子任务（步骤准备）的完成状态
+         */
+        window.toggleSubtaskStatus = (taskId, subtaskIndex) => {
+            const result = findTaskById(taskId);
+            if (result) {
+                const subtasks = result.task.preparation;
+                if (subtaskIndex >= 0 && subtaskIndex < subtasks.length) {
+                    subtasks[subtaskIndex].completed = !subtasks[subtaskIndex].completed;
+                    saveDataLocally(); // 使用局部保存，更新列表和导航栏进度
+                    // 如果模态框打开着，也需要刷新模态框列表
+                    if (currentEditingTaskId === taskId) {
+                        renderSubtaskModalList(result.task);
+                    }
+                }
+            }
+        };
+
+        /**
+         * 删除任务
+         */
+        window.deleteTask = (taskId) => {
+             // 为了简化，此处仍然使用 confirm
+            if (!confirm(`确定要删除此工作明细吗？`)) {
+                return;
+            }
+            tasks = tasks.filter(t => t.id !== taskId);
+            saveData();
+        };
+
+        // =========================================================================
+        // 5. 子任务管理模态框 (CRUD for Subtasks)
+        // =========================================================================
+
+        /**
+         * 打开子任务管理模态框
+         */
+        window.openSubtaskModal = (taskId) => {
+            const result = findTaskById(taskId);
+            if (!result) return showModal("错误", "未找到该任务。");
+
+            currentEditingTaskId = taskId;
+            modalTaskDescription.textContent = result.task.description;
+            renderSubtaskModalList(result.task);
+            subtaskManagementModal.style.display = 'flex';
+        };
+
+        /**
+         * 关闭子任务管理模态框
+         */
+        window.closeSubtaskModal = () => {
+            currentEditingTaskId = null;
+            newSubtaskText.value = '';
+            subtaskManagementModal.style.display = 'none';
+        };
+
+        /**
+         * 渲染模态框中的子任务列表
+         */
+        const renderSubtaskModalList = (task) => {
+            const subtasks = Array.isArray(task.preparation) ? task.preparation : [];
+            modalSubtaskList.innerHTML = subtasks.map((subtask, index) => `
+                <li class="flex items-center justify-between p-3 bg-white hover:bg-gray-50 rounded-lg border-b border-gray-100 last:border-b-0">
+                    <div class="flex items-center flex-1 space-x-3 pr-2">
+                        <input type="checkbox" ${subtask.completed ? 'checked' : ''} 
+                            class="form-checkbox h-5 w-5 text-indigo-600 rounded-md cursor-pointer focus:ring-indigo-500" 
+                            onclick="toggleSubtaskStatus('${task.id}', ${index})" />
+                        <span id="subtask-text-${index}" class="text-base font-medium ${subtask.completed ? 'line-through text-gray-500' : 'text-gray-800'}">${subtask.text}</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <!-- 编辑按钮 -->
+                        <button onclick="editSubtaskModal('${task.id}', ${index}')" 
+                            class="text-sm text-blue-600 hover:text-blue-800 font-semibold transition p-1 rounded hover:bg-blue-50">
+                            编辑
+                        </button>
+                        <!-- 删除按钮 -->
+                        <button onclick="deleteSubtaskModal('${task.id}', ${index}', '${subtask.text}')" 
+                            class="text-sm text-red-600 hover:text-red-800 font-semibold transition p-1 rounded hover:bg-red-50">
+                            删除
+                        </button>
+                    </div>
+                </li>
+            `).join('');
+        };
+
+        /**
+         * 在模态框中添加子任务
+         */
+        window.addSubtaskModal = () => {
+            const taskId = currentEditingTaskId;
+            const text = newSubtaskText.value.trim();
+            if (!text) return showModal("提示", "步骤内容不能为空。");
+
+            const result = findTaskById(taskId);
+            if (result) {
+                // 如果 preparation 不是数组，先初始化
+                if (!Array.isArray(result.task.preparation)) {
+                    result.task.preparation = [];
+                }
+
+                result.task.preparation.push({ text: text, completed: false });
+                newSubtaskText.value = ''; // 清空输入
+                
+                // 仅更新数据和模态框列表
+                saveDataLocally(); 
+                renderSubtaskModalList(result.task);
+            }
+        };
+
+        /**
+         * 在模态框中删除子任务
+         */
+        window.deleteSubtaskModal = (taskId, index, text) => {
+            // 为了简化，此处仍然使用 confirm
+             if (!confirm(`确定要删除步骤：“${text}” 吗？`)) {
+                return;
+            }
+
+            const result = findTaskById(taskId);
+            if (result) {
+                result.task.preparation.splice(index, 1);
+                
+                // 仅更新数据和模态框列表
+                saveDataLocally(); 
+                renderSubtaskModalList(result.task);
+            }
+        };
+        
+        /**
+         * 在模态框中编辑子任务 (使用 prompt 实现)
+         */
+        window.editSubtaskModal = (taskId, index) => {
+            const result = findTaskById(taskId);
+            if (!result) return;
+            
+            const currentText = result.task.preparation[index].text;
+            // 为了简化，此处仍然使用 prompt
+            const newText = prompt(`请修改步骤内容：`, currentText);
+
+            if (newText !== null && newText.trim() !== "") {
+                result.task.preparation[index].text = newText.trim();
+                
+                // 仅更新数据和模态框列表
+                saveDataLocally();
+                renderSubtaskModalList(result.task);
+            }
+        };
+        
+        // --- 优化：只保存数据，不进行全局渲染，用于模态框内部的高频操作 ---
+        const saveDataLocally = () => {
+            try {
+                localStorage.setItem('taskManagerCategories', JSON.stringify(categories));
+                localStorage.setItem('taskManagerTasks', JSON.stringify(tasks));
+                // 确保全局任务列表在数据改变后更新
+                renderTasksByCategories();
+                renderCategoryNav(); // 确保导航栏进度也更新
+            } catch (e) {
+                console.error("Error saving data to localStorage:", e);
+                showModal("保存错误", "数据保存到浏览器本地存储失败。");
+            }
+        };
+
+
+        // =========================================================================
+        // 6. 启动
+        // =========================================================================
+        const initializeApp = () => {
+            loadData();
+            renderAll();
+            
+            // 确保在浏览器完成初次渲染周期后执行定位计算。
+            setTimeout(adjustFixedNavPosition, 0); 
+        };
+
+        window.onload = initializeApp;
+
+        // 监听窗口大小变化以重新调整导航栏位置
+        window.addEventListener('resize', adjustFixedNavPosition);
+        
+        // 监听滚动事件，确保在布局因滚动条出现或消失而微调时也能同步更新位置
+        window.addEventListener('scroll', adjustFixedNavPosition);
+
+    </script>
+</body>
+</html>
+
+
